@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WEXA Connect — Graph-Powered Job Recommendation System</title>
+  <!-- Google Fonts Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <!-- React 18 & ReactDOM 18 CDNs -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <!-- Babel Standalone to parse JSX in-browser -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    .scrollbar-thin::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 3px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // Inline SVG Icon components for complete self-containment
+    const NetworkIcon = ({ className = "w-6 h-6" }) => (
+      <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z" />
+      </svg>
+    );
+
+    const UsersIcon = ({ className = "w-5 h-5" }) => (
+      <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
+      </svg>
+    );
+
+    const BriefcaseIcon = ({ className = "w-5 h-5" }) => (
+      <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+      </svg>
+    );
+
+    const LayersIcon = ({ className = "w-5 h-5" }) => (
+      <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 114 0v2m-4 0h4m-4 0H3m12 0h2.25" />
+      </svg>
+    );
+
+    const GitCommitIcon = ({ className = "w-5 h-5" }) => (
+      <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+      </svg>
+    );
+
+    const DatabaseIcon = ({ className = "w-4 h-4" }) => (
+      <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+      </svg>
+    );
+
+    const AlertTriangleIcon = ({ className = "w-4 h-4" }) => (
+      <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+      </svg>
+    );
+
+    const InfoIcon = ({ className = "w-5 h-5" }) => (
+      <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+    );
+
+    const BuildingIcon = ({ className = "w-5 h-5" }) => (
+      <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+      </svg>
+    );
+
+    const MapPinIcon = ({ className = "w-4 h-4" }) => (
+      <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+      </svg>
+    );
+
+    const CheckCircleIcon = ({ className = "w-5 h-5" }) => (
+      <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+    );
+
+    function App() {
+      const [dbStatus, setDbStatus] = useState({
+        liveDbEnabled: false,
+        connection: { uri: '', user: '', isConnected: false, error: null }
+      });
+      const [users, setUsers] = useState([]);
+      const [selectedUserId, setSelectedUserId] = useState('');
+      const [userProfile, setUserProfile] = useState(null);
+      const [allSkills, setAllSkills] = useState([]);
+      const [jobs, setJobs] = useState([]);
+      const [companies, setCompanies] = useState([]);
+
+      const [skillRecommendations, setSkillRecommendations] = useState([]);
+      const [networkRecommendations, setNetworkRecommendations] = useState([]);
+      const [connectionPath, setConnectionPath] = useState(null);
+      const [selectedCompanyId, setSelectedCompanyId] = useState('');
+      const [pathLoading, setPathLoading] = useState(false);
+
+      const [activeTab, setActiveTab] = useState('profile');
+      const [jobSearch, setJobSearch] = useState('');
+      const [alert, setAlert] = useState(null);
+      const [loading, setLoading] = useState(false);
+
+      useEffect(() => {
+        fetchStatus();
+        fetchAllSkills();
+        fetchCompanies();
+        fetchJobs();
+        fetchUsers();
+      }, []);
+
+      useEffect(() => {
+        if (selectedUserId) {
+          fetchUserProfile(selectedUserId);
+          fetchRecommendations(selectedUserId);
+          if (selectedCompanyId) {
+            fetchConnectionPath(selectedUserId, selectedCompanyId);
+          }
+        }
+      }, [selectedUserId]);
+
+      const triggerAlert = (message, type = 'success') => {
+        setAlert({ message, type });
+        setTimeout(() => setAlert(null), 5000);
+      };
+
+      const fetchStatus = async () => {
+        try {
+          const res = await fetch('/api/status');
+          const data = await res.json();
+          setDbStatus(data);
+        } catch (e) {
+          console.error('Failed to fetch status:', e);
+        }
+      };
+
+      const fetchUsers = async () => {
+        try {
+          const res = await fetch('/api/users');
+          const data = await res.json();
+          setUsers(data);
+          if (data.length > 0 && !selectedUserId) {
+            setSelectedUserId(data[0].id);
+          }
+        } catch (e) {
+          console.error('Failed to fetch users:', e);
+        }
+      };
+
+      const fetchUserProfile = async (id) => {
+        try {
+          const res = await fetch(`/api/users/${id}`);
+          const data = await res.json();
+          setUserProfile(data);
+        } catch (e) {
+          console.error('Failed to fetch user profile:', e);
+        }
+      };
+
+      const fetchAllSkills = async () => {
+        try {
+          const res = await fetch('/api/skills');
+          const data = await res.json();
+          setAllSkills(data);
+        } catch (e) {
+          console.error('Failed to fetch skills:', e);
+        }
+      };
+
+      const fetchCompanies = async () => {
+        try {
+          const res = await fetch('/api/companies');
+          const data = await res.json();
+          setCompanies(data);
+          if (data.length > 0) {
+            setSelectedCompanyId(data[0].id);
+          }
+        } catch (e) {
+          console.error('Failed to fetch companies:', e);
+        }
+      };
+
+      const fetchJobs = async () => {
+        try {
+          const res = await fetch('/api/jobs');
+          const data = await res.json();
+          setJobs(data);
+        } catch (e) {
+          console.error('Failed to fetch jobs:', e);
+        }
+      };
+
+      const fetchRecommendations = async (userId) => {
+        setLoading(true);
+        try {
+          const resSkill = await fetch(`/api/users/${userId}/recommendations/skills`);
+          const dataSkill = await resSkill.json();
+          setSkillRecommendations(dataSkill);
+
+          const resNet = await fetch(`/api/users/${userId}/recommendations/network`);
+          const dataNet = await resNet.json();
+          setNetworkRecommendations(dataNet);
+        } catch (e) {
+          console.error('Failed to fetch recommendations:', e);
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      const fetchConnectionPath = async (userId, companyId) => {
+        if (!userId || !companyId) return;
+        setPathLoading(true);
+        try {
+          const res = await fetch(`/api/users/${userId}/path/${companyId}`);
+          const data = await res.json();
+          setConnectionPath(data);
+        } catch (e) {
+          console.error('Failed to fetch connection path:', e);
+        } finally {
+          setPathLoading(false);
+        }
+      };
+
+      const handleAddSkill = async (skillId) => {
+        if (!userProfile) return;
+        const currentSkillIds = userProfile.skills.map(s => s.id);
+        if (currentSkillIds.includes(skillId)) return;
+
+        const newSkillIds = [...currentSkillIds, skillId];
+        updateSkills(newSkillIds);
+      };
+
+      const handleRemoveSkill = async (skillId) => {
+        if (!userProfile) return;
+        const newSkillIds = userProfile.skills.map(s => s.id).filter(id => id !== skillId);
+        updateSkills(newSkillIds);
+      };
+
+      const updateSkills = async (skillIds) => {
+        try {
+          const res = await fetch(`/api/users/${selectedUserId}/skills`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ skillIds })
+          });
+          const data = await res.json();
+          if (data.success) {
+            triggerAlert(data.message, 'success');
+            fetchUserProfile(selectedUserId);
+            fetchRecommendations(selectedUserId);
+            fetchUsers();
+          }
+        } catch (e) {
+          triggerAlert('Failed to update skills.', 'error');
+        }
+      };
+
+      const handleApplyJob = async (jobId) => {
+        try {
+          const res = await fetch(`/api/jobs/${jobId}/apply`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId: selectedUserId })
+          });
+          const data = await res.json();
+          if (data.success) {
+            triggerAlert(data.message, 'success');
+            fetchUserProfile(selectedUserId);
+            fetchRecommendations(selectedUserId);
+          }
+        } catch (e) {
+          triggerAlert('Failed to apply for job.', 'error');
+        }
+      };
+
+      return (
+        <div className="flex-1 flex flex-col">
+          {/* Alert Toast */}
+          {alert && (
+            <div className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg border text-white transition-all duration-300 ${
+              alert.type === 'success' ? 'bg-emerald-600 border-emerald-500' : 'bg-rose-600 border-rose-500'
+            }`}>
+              <CheckCircleIcon className="w-5 h-5 shrink-0" />
+              <span className="font-medium text-sm">{alert.message}</span>
+            </div>
+          )}
+
+          {/* Header */}
+          <header className="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-md shadow-indigo-200">
+                  <NetworkIcon className="w-6 h-6 animate-pulse" />
+                </div>
+                <div>
+                  <h1 className="text-lg font-bold bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent">
+                    WEXA Connect
+                  </h1>
+                  <p className="text-xs text-slate-400 font-medium">Graph Job Recommendations</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-4">
+                {/* Database Indicator */}
+                <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-semibold ${
+                  dbStatus.liveDbEnabled
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                    : 'bg-amber-50 border-amber-200 text-amber-700'
+                }`}>
+                  {dbStatus.liveDbEnabled ? (
+                    <>
+                      <DatabaseIcon className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>CognoDB: Connected (Live Graph)</span>
+                    </>
+                  ) : (
+                    <>
+                      <AlertTriangleIcon className="w-3.5 h-3.5 text-amber-600" />
+                      <span>Demo Mode (Mock Store)</span>
+                    </>
+                  )}
+                </div>
+
+                {/* Candidate Selection switcher */}
+                <div className="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
+                  <UsersIcon className="w-4 h-4 text-slate-500" />
+                  <select
+                    value={selectedUserId}
+                    onChange={(e) => setSelectedUserId(e.target.value)}
+                    className="bg-transparent text-sm font-semibold text-slate-700 focus:outline-none cursor-pointer"
+                  >
+                    {users.map(u => (
+                      <option key={u.id} value={u.id}>{u.name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+          </header>
+
+          {/* Live DB connection Guide Banner */}
+          {!dbStatus.liveDbEnabled && (
+            <div className="bg-gradient-to-r from-indigo-50 via-slate-50 to-indigo-50 border-b border-indigo-100 py-3 px-4">
+              <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="p-2 bg-indigo-100 rounded-lg text-indigo-700 shrink-0">
+                    <InfoIcon className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-slate-800">Currently in Demo Mode with Mock Data</p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Connect your real CognoDB database easily: configure <code className="bg-slate-200 px-1 py-0.5 rounded font-mono text-indigo-700 font-bold">COGNODB_URI</code> and <code className="bg-slate-200 px-1 py-0.5 rounded font-mono text-indigo-700 font-bold">COGNODB_PASSWORD</code> in <code className="font-mono">.env</code>, then run <code className="bg-slate-200 px-1 py-0.5 rounded font-mono font-bold">npm run seed</code> to populate the live database!
+                    </p>
+                  </div>
+                </div>
+                <a
+                  href="https://console.cognodb.com"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-xs font-bold bg-indigo-600 text-white px-3 py-1.5 rounded-lg hover:bg-indigo-700 shrink-0 transition-colors"
+                >
+                  Get Free Instance
+                </a>
+              </div>
+            </div>
+          )}
+
+          {/* Content */}
+          <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col lg:flex-row gap-8">
+            {/* Left Sidebar */}
+            <div className="w-full lg:w-1/3 flex flex-col gap-6">
+              {userProfile ? (
+                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col gap-5 relative overflow-hidden">
+                  <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-50 rounded-full filter blur-3xl -z-10 translate-x-12 -translate-y-12"></div>
+
+                  <div className="flex items-start gap-4">
+                    <div className="w-14 h-14 bg-gradient-to-br from-indigo-500 to-violet-500 rounded-2xl flex items-center justify-center text-white text-xl font-bold shadow-lg shadow-indigo-100">
+                      {userProfile.name.split(' ').map(n => n[0]).join('')}
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-bold text-slate-800">{userProfile.name}</h2>
+                      <p className="text-sm text-indigo-600 font-semibold">{userProfile.title}</p>
+                      <p className="text-xs text-slate-400 font-medium mt-1">{userProfile.email} • {userProfile.experience}</p>
+                    </div>
+                  </div>
+
+                  {/* Skills Inventory list */}
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">My Graph-Linked Skills</h3>
+                    <div className="flex flex-wrap gap-2">
+                      {userProfile.skills.map(s => (
+                        <span
+                          key={s.id}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-100 text-xs font-semibold text-indigo-700 animate-fade-in"
+                        >
+                          {s.name}
+                          <button
+                            onClick={() => handleRemoveSkill(s.id)}
+                            className="text-indigo-400 hover:text-indigo-700 transition-colors"
+                            title="Remove relation"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                      {userProfile.skills.length === 0 && (
+                        <p className="text-xs text-slate-400 italic">No skills linked yet. Add skills below to explore recommendations!</p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Add skill relationships */}
+                  <div className="border-t border-slate-100 pt-4">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Add Skill Connection</h3>
+                    <div className="flex flex-wrap gap-1.5 max-h-48 overflow-y-auto scrollbar-thin pr-1">
+                      {allSkills
+                        .filter(s => !userProfile.skills.some(us => us.id === s.id))
+                        .map(s => (
+                          <button
+                            key={s.id}
+                            onClick={() => handleAddSkill(s.id)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-indigo-50 hover:border-indigo-100 hover:text-indigo-700 border border-slate-200 text-xs font-semibold text-slate-600 transition-all duration-200"
+                          >
+                            + {s.name}
+                          </button>
+                        ))}
+                    </div>
+                  </div>
+
+                  {/* Application count */}
+                  <div className="border-t border-slate-100 pt-4">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Applications (APPLIED_FOR)</h3>
+                    <p className="text-xs font-semibold text-slate-600">
+                      Applied to <span className="text-indigo-600 font-bold">{userProfile.appliedJobIds?.length || 0}</span> jobs in the graph
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex items-center justify-center">
+                  <p className="text-slate-400 text-sm">Loading candidate profile...</p>
+                </div>
+              )}
+
+              {/* Legend details */}
+              <div className="bg-slate-900 rounded-2xl p-5 text-white shadow-xl flex flex-col gap-4">
+                <h3 className="text-sm font-bold text-indigo-400 flex items-center gap-1.5">
+                  <LayersIcon className="w-4 h-4" />
+                  Graph Ontology Legend
+                </h3>
+                <div className="space-y-2.5 text-xs text-slate-300">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-violet-500"></span>
+                    <span className="font-semibold text-slate-100">User Nodes:</span> Labeled candidate profiles
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                    <span className="font-semibold text-slate-100">Skill Nodes:</span> Tech capabilities
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
+                    <span className="font-semibold text-slate-100">Job Nodes:</span> Open roles
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                    <span className="font-semibold text-slate-100">Company Nodes:</span> Sponsoring organizations
+                  </div>
+                </div>
+                <div className="border-t border-slate-800 pt-3 text-[11px] text-slate-400 leading-relaxed">
+                  Graph databases treat relationships as first-class citizens. Updating skills dynamically triggers new suggestions instantaneously!
+                </div>
+              </div>
+            </div>
+
+            {/* Right main workspace */}
+            <div className="flex-1 flex flex-col gap-6">
+              {/* Tabs navigation */}
+              <div className="bg-white border border-slate-200 rounded-2xl p-1.5 flex flex-wrap gap-1 shadow-sm">
+                <button
+                  onClick={() => setActiveTab('profile')}
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 ${
+                    activeTab === 'profile'
+                      ? 'bg-indigo-600 text-white shadow-md shadow-indigo-100'
+                      : 'text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  <UsersIcon className="w-4 h-4" />
+                  Match Center
+                </button>
+                <button
+                  onClick={() => setActiveTab('skill-recs')}
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 ${
+                    activeTab === 'skill-recs'
+                      ? 'bg-indigo-600 text-white shadow-md shadow-indigo-100'
+                      : 'text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  <BriefcaseIcon className="w-4 h-4" />
+                  Skill Matching
+                </button>
+                <button
+                  onClick={() => setActiveTab('network-recs')}
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 ${
+                    activeTab === 'network-recs'
+                      ? 'bg-indigo-600 text-white shadow-md shadow-indigo-100'
+                      : 'text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  <NetworkIcon className="w-4 h-4" />
+                  Network Recommendations
+                </button>
+                <button
+                  onClick={() => setActiveTab('jobs')}
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 ${
+                    activeTab === 'jobs'
+                      ? 'bg-indigo-600 text-white shadow-md shadow-indigo-100'
+                      : 'text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  <BuildingIcon className="w-4 h-4" />
+                  Job Openings
+                </button>
+                <button
+                  onClick={() => setActiveTab('path')}
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all duration-200 ${
+                    activeTab === 'path'
+                      ? 'bg-indigo-600 text-white shadow-md shadow-indigo-100'
+                      : 'text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  <GitCommitIcon className="w-4 h-4" />
+                  Connection Path
+                </button>
+              </div>
+
+              {/* Dynamic Panel content */}
+              {loading ? (
+                <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-sm">
+                  <div className="w-10 h-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+                  <p className="text-slate-500 font-semibold text-sm">Querying graph relationship indices...</p>
+                </div>
+              ) : (
+                <React.Fragment>
+                  {/* TAB 1: Match Center Dashboard */}
+                  {activeTab === 'profile' && (
+                    <div className="flex flex-col gap-6">
+                      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4 relative overflow-hidden">
+                        <div>
+                          <h3 className="text-base font-bold text-slate-800">Graph Recommendation Hub</h3>
+                          <p className="text-xs text-slate-500 mt-1">Explore real-time multi-hop graph queries. Switch candidates above to compare paths.</p>
+                        </div>
+                        <button
+                          onClick={() => setActiveTab('skill-recs')}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold rounded-xl border border-indigo-100 transition-all duration-200"
+                        >
+                          Check Skill Matches →
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {/* Box A: Skill recommendations */}
+                        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col gap-4">
+                          <div className="flex items-center justify-between">
+                            <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2">
+                              <LayersIcon className="w-4 h-4 text-indigo-600" />
+                              Top Skill Match Job
+                            </h4>
+                            <span className="text-[10px] uppercase font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">2-Hop Traversal</span>
+                          </div>
+
+                          {skillRecommendations.length > 0 ? (
+                            <div className="bg-slate-50 rounded-xl border border-slate-200/60 p-4 flex flex-col justify-between h-44">
+                              <div>
+                                <div className="flex items-center justify-between">
+                                  <span className="text-xs text-slate-400 font-semibold">{skillRecommendations[0].job.company.name}</span>
+                                  <span className={`text-xs font-bold px-2 py-0.5 rounded-lg ${
+                                    skillRecommendations[0].matchPercentage >= 75
+                                      ? 'bg-emerald-50 text-emerald-700'
+                                      : 'bg-indigo-50 text-indigo-700'
+                                  }`}>
+                                    {skillRecommendations[0].matchPercentage}% match
+                                  </span>
+                                </div>
+                                <h5 className="font-bold text-slate-800 text-sm mt-1">{skillRecommendations[0].job.title}</h5>
+                                <p className="text-xs text-slate-500 mt-1">{skillRecommendations[0].job.salary} • {skillRecommendations[0].job.location}</p>
+                              </div>
+
+                              <div className="flex items-center justify-between border-t border-slate-200/50 pt-2.5 mt-2">
+                                <span className="text-[10px] text-slate-400 font-semibold">Matched {skillRecommendations[0].matchedSkillsCount}/{skillRecommendations[0].totalSkills} skills</span>
+                                <button
+                                  onClick={() => handleApplyJob(skillRecommendations[0].job.id)}
+                                  disabled={userProfile?.appliedJobIds?.includes(skillRecommendations[0].job.id)}
+                                  className="text-xs font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 transition-colors"
+                                >
+                                  {userProfile?.appliedJobIds?.includes(skillRecommendations[0].job.id) ? 'Applied' : 'Apply Now →'}
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <p className="text-xs text-slate-400 italic py-8 text-center">Add more skills to see matching jobs!</p>
+                          )}
+                        </div>
+
+                        {/* Box B: Network referrals */}
+                        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col gap-4">
+                          <div className="flex items-center justify-between">
+                            <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2">
+                              <NetworkIcon className="w-4 h-4 text-violet-600" />
+                              Top Network Referral
+                            </h4>
+                            <span className="text-[10px] uppercase font-bold text-violet-600 bg-violet-50 px-2 py-0.5 rounded-full">4-Hop CF</span>
+                          </div>
+
+                          {networkRecommendations.length > 0 ? (
+                            <div className="bg-slate-50 rounded-xl border border-slate-200/60 p-4 flex flex-col justify-between h-44">
+                              <div>
+                                <div className="flex items-center justify-between">
+                                  <span className="text-xs text-slate-400 font-semibold">{networkRecommendations[0].job.company.name}</span>
+                                  <span className="text-xs font-bold px-2 py-0.5 rounded-lg bg-violet-50 text-violet-700">
+                                    {networkRecommendations[0].peers.length} peers applied
+                                  </span>
+                                </div>
+                                <h5 className="font-bold text-slate-800 text-sm mt-1">{networkRecommendations[0].job.title}</h5>
+                                <p className="text-xs text-slate-400 mt-1">Recommended because peers who also have shared skills applied here.</p>
+                              </div>
+
+                              <div className="flex items-center justify-between border-t border-slate-200/50 pt-2.5 mt-2">
+                                <span className="text-[10px] text-slate-400 font-semibold">Match Score: {networkRecommendations[0].recommendationScore}</span>
+                                <button
+                                  onClick={() => handleApplyJob(networkRecommendations[0].job.id)}
+                                  disabled={userProfile?.appliedJobIds?.includes(networkRecommendations[0].job.id)}
+                                  className="text-xs font-bold text-violet-600 hover:text-violet-800 flex items-center gap-1 transition-colors"
+                                >
+                                  {userProfile?.appliedJobIds?.includes(networkRecommendations[0].job.id) ? 'Applied' : 'Apply Now →'}
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <p className="text-xs text-slate-400 italic py-8 text-center">No network referrals found yet. Apply to more jobs or add skills!</p>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Why Graph Explainer */}
+                      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col gap-3">
+                        <h4 className="text-sm font-bold text-slate-800">Why a Graph Database?</h4>
+                        <p className="text-xs text-slate-600 leading-relaxed">
+                          In a relational database, generating these recommendations would require multiple tables (<code className="font-mono bg-slate-100 px-1 py-0.5 rounded">Users</code>, <code className="font-mono bg-slate-100 px-1 py-0.5 rounded">User_Skills</code>, <code className="font-mono bg-slate-100 px-1 py-0.5 rounded">Skills</code>, <code className="font-mono bg-slate-100 px-1 py-0.5 rounded">Job_Requirements</code>, <code className="font-mono bg-slate-100 px-1 py-0.5 rounded">Jobs</code>, <code className="font-mono bg-slate-100 px-1 py-0.5 rounded">Applications</code>) joined together recursively.
+                        </p>
+                        <p className="text-xs text-slate-600 leading-relaxed">
+                          As the dataset grows, these multi-table joins trigger highly expensive nested loop scans. Graph databases bypass table joins completely through <strong>Index-Free Adjacency</strong>—allowing recommendations to run in milliseconds by simply traversing direct pointers between nodes.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB 2: Skill matching */}
+                  {activeTab === 'skill-recs' && (
+                    <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col gap-5">
+                      <div>
+                        <h3 className="text-base font-bold text-slate-800">Skill-Based Job Recommendation Engine</h3>
+                        <p className="text-xs text-slate-500 mt-1">
+                          Computed via 2-hop traversal (<code className="font-mono text-indigo-700 bg-indigo-50 px-1 py-0.5 rounded font-bold">User -[:HAS_SKILL]-&gt; Skill &lt;-[:REQUIRES]- Job</code>). Order sorted by skill match percentage.
+                        </p>
+                      </div>
+
+                      <div className="space-y-4">
+                        {skillRecommendations.map(rec => {
+                          const isApplied = userProfile?.appliedJobIds?.includes(rec.job.id);
+                          return (
+                            <div
+                              key={rec.job.id}
+                              className="border border-slate-200/80 rounded-2xl p-5 hover:border-slate-300 transition-all duration-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-50/50 hover:bg-slate-50 animate-fade-in"
+                            >
+                              <div className="flex-1 space-y-2">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-xs font-bold text-indigo-600 uppercase tracking-wide bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-lg">
+                                    {rec.job.company.name}
+                                  </span>
+                                  <span className="text-xs text-slate-400 font-medium">
+                                    {rec.job.location} • {rec.job.salary}
+                                  </span>
+                                </div>
+                                <h4 className="text-base font-bold text-slate-800">{rec.job.title}</h4>
+
+                                <div className="pt-2 flex flex-wrap gap-1.5 items-center">
+                                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mr-1">Skills:</span>
+                                  {rec.matchedSkills.map(s => (
+                                    <span key={s.id} className="inline-flex items-center gap-1 text-[11px] font-bold bg-emerald-50 border border-emerald-100 text-emerald-700 px-2 py-0.5 rounded-lg">
+                                      ✓ {s.name}
+                                    </span>
+                                  ))}
+                                  {rec.missingSkills.map(s => (
+                                    <span key={s.id} className="inline-flex items-center gap-1 text-[11px] font-bold bg-slate-100 border border-slate-200 text-slate-400 px-2 py-0.5 rounded-lg">
+                                      {s.name}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-5 shrink-0 w-full md:w-auto border-t md:border-t-0 border-slate-100 pt-3 md:pt-0 justify-between">
+                                <div className="text-right">
+                                  <span className="text-xs text-slate-400 font-semibold block">Skills Match</span>
+                                  <span className={`text-xl font-extrabold ${
+                                    rec.matchPercentage >= 75
+                                      ? 'text-emerald-600'
+                                      : rec.matchPercentage >= 50
+                                      ? 'text-indigo-600'
+                                      : 'text-slate-500'
+                                  }`}>
+                                    {rec.matchPercentage}%
+                                  </span>
+                                </div>
+                                <button
+                                  onClick={() => handleApplyJob(rec.job.id)}
+                                  disabled={isApplied}
+                                  className={`px-4 py-2 text-xs font-bold rounded-xl border shrink-0 shadow-sm transition-all duration-200 ${
+                                    isApplied
+                                      ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed shadow-none'
+                                      : 'bg-indigo-600 border-indigo-500 text-white hover:bg-indigo-700'
+                                  }`}
+                                >
+                                  {isApplied ? 'Applied' : 'Easy Apply'}
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB 3: Network matching */}
+                  {activeTab === 'network-recs' && (
+                    <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col gap-5">
+                      <div>
+                        <h3 className="text-base font-bold text-slate-800">Collaborative Network Recommendations</h3>
+                        <p className="text-xs text-slate-500 mt-1">
+                          Computed via 4-hop collaborative path traversal (<code className="font-mono text-violet-700 bg-violet-50 px-1 py-0.5 rounded font-bold">User -[HAS_SKILL]-&gt; Skill &lt;-[HAS_SKILL]- Peer -[APPLIED_FOR]-&gt; Job</code>). Matches jobs that peer candidates with similar skill profiles applied for.
+                        </p>
+                      </div>
+
+                      <div className="space-y-4">
+                        {networkRecommendations.map(rec => {
+                          const isApplied = userProfile?.appliedJobIds?.includes(rec.job.id);
+                          return (
+                            <div
+                              key={rec.job.id}
+                              className="border border-slate-200/80 rounded-2xl p-5 hover:border-slate-300 transition-all duration-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-slate-50/50 hover:bg-slate-50 animate-fade-in"
+                            >
+                              <div className="flex-1 space-y-2">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-xs font-bold text-violet-600 uppercase tracking-wide bg-violet-50 border border-violet-100 px-2 py-0.5 rounded-lg">
+                                    {rec.job.company.name}
+                                  </span>
+                                  <span className="text-xs text-slate-400 font-medium">
+                                    {rec.job.location} • {rec.job.salary}
+                                  </span>
+                                </div>
+                                <h4 className="text-base font-bold text-slate-800">{rec.job.title}</h4>
+
+                                <div className="pt-2 flex flex-col gap-1.5">
+                                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Peers who also applied:</span>
+                                  <div className="flex flex-wrap gap-2">
+                                    {rec.peers.map((p, idx) => (
+                                      <span key={idx} className="inline-flex flex-col bg-white border border-slate-200 p-2 rounded-xl text-xs gap-0.5 shadow-sm">
+                                        <span className="font-bold text-slate-700">{p.peerName}</span>
+                                        <span className="text-[10px] text-slate-400 font-semibold">Shared: {p.sharedSkills.join(', ')}</span>
+                                      </span>
+                                    ))}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-5 shrink-0 w-full md:w-auto border-t md:border-t-0 border-slate-100 pt-3 md:pt-0 justify-between">
+                                <div className="text-right">
+                                  <span className="text-xs text-slate-400 font-semibold block">Net Score</span>
+                                  <span className="text-xl font-extrabold text-violet-600">
+                                    {rec.recommendationScore}
+                                  </span>
+                                </div>
+                                <button
+                                  onClick={() => handleApplyJob(rec.job.id)}
+                                  disabled={isApplied}
+                                  className={`px-4 py-2 text-xs font-bold rounded-xl border shrink-0 shadow-sm transition-all duration-200 ${
+                                    isApplied
+                                      ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed shadow-none'
+                                      : 'bg-indigo-600 border-indigo-500 text-white hover:bg-indigo-700'
+                                  }`}
+                                >
+                                  {isApplied ? 'Applied' : 'Easy Apply'}
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+
+                        {networkRecommendations.length === 0 && (
+                          <div className="bg-slate-50 rounded-xl p-8 text-center border border-slate-200/50">
+                            <p className="text-xs text-slate-400 italic">No network-based recommendations found. Candidates in your skill network haven't applied to other jobs yet, or you've already applied to all their positions!</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB 4: Jobs Board */}
+                  {activeTab === 'jobs' && (
+                    <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col gap-5">
+                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                          <h3 className="text-base font-bold text-slate-800">Job Openings Board</h3>
+                          <p className="text-xs text-slate-500 mt-1">Explore all jobs in the system, search, or filter by details.</p>
+                        </div>
+
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            placeholder="Search job titles..."
+                            value={jobSearch}
+                            onChange={(e) => setJobSearch(e.target.value)}
+                            className="bg-slate-50 hover:bg-slate-100/80 border border-slate-200 rounded-xl px-4 py-1.5 text-xs font-semibold text-slate-600 focus:outline-none focus:border-indigo-500"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {jobs
+                          .filter(j => j.title.toLowerCase().includes(jobSearch.toLowerCase()))
+                          .map(job => {
+                            const isApplied = userProfile?.appliedJobIds?.includes(job.id);
+                            return (
+                              <div
+                                key={job.id}
+                                className="border border-slate-200 rounded-2xl p-4 hover:border-slate-300 transition-all duration-200 flex flex-col justify-between gap-4 bg-slate-50/40"
+                              >
+                                <div className="space-y-1.5">
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-lg">
+                                      {job.company.name}
+                                    </span>
+                                    <span className="text-xs text-slate-400 font-semibold">{job.type}</span>
+                                  </div>
+                                  <h4 className="text-sm font-bold text-slate-800">{job.title}</h4>
+
+                                  <div className="flex items-center gap-2 text-xs text-slate-400 font-medium">
+                                    <MapPinIcon className="w-3.5 h-3.5 text-slate-300" />
+                                    <span>{job.location}</span>
+                                    <span>•</span>
+                                    <span>{job.salary}</span>
+                                  </div>
+
+                                  <div className="pt-2 flex flex-wrap gap-1">
+                                    {job.requiredSkills.map(s => (
+                                      <span key={s.id} className="text-[10px] font-semibold bg-white border border-slate-200 px-2 py-0.5 rounded-md text-slate-500">
+                                        {s.name}
+                                      </span>
+                                    ))}
+                                  </div>
+                                </div>
+
+                                <button
+                                  onClick={() => handleApplyJob(job.id)}
+                                  disabled={isApplied}
+                                  className={`w-full py-2 rounded-xl text-xs font-bold border shadow-sm transition-all duration-200 ${
+                                    isApplied
+                                      ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed shadow-none'
+                                      : 'bg-indigo-600 border-indigo-500 text-white hover:bg-indigo-700'
+                                  }`}
+                                >
+                                  {isApplied ? 'Application Submitted' : 'Apply Now'}
+                                </button>
+                              </div>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB 5: Connection Path Finder */}
+                  {activeTab === 'path' && (
+                    <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col gap-5">
+                      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                        <div>
+                          <h3 className="text-base font-bold text-slate-800">Connection Path Solver</h3>
+                          <p className="text-xs text-slate-500 mt-1">
+                            Find the arbitrary length shortest connection path from yourself to any targeted hiring firm in the system using Cypher shortest path.
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs text-slate-400 font-semibold">Target Company:</span>
+                          <select
+                            value={selectedCompanyId}
+                            onChange={(e) => {
+                              setSelectedCompanyId(e.target.value);
+                              fetchConnectionPath(selectedUserId, e.target.value);
+                            }}
+                            className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-600 focus:outline-none cursor-pointer"
+                          >
+                            {companies.map(c => (
+                              <option key={c.id} value={c.id}>{c.name}</option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      {pathLoading ? (
+                        <div className="p-12 text-center border border-slate-200/50 rounded-2xl bg-slate-50/50">
+                          <div className="w-8 h-8 border-3 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+                          <p className="text-xs text-slate-500 font-semibold">Traversing path links...</p>
+                        </div>
+                      ) : connectionPath?.found ? (
+                        <div className="flex flex-col gap-6">
+                          <div className="p-4 rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-700 text-xs font-semibold leading-relaxed">
+                            Excellent! Connection found. The path displays how you are linked to <span className="font-bold underline">{companies.find(c => c.id === selectedCompanyId)?.name}</span>.
+                          </div>
+
+                          <div className="flex flex-col md:flex-row items-center justify-center gap-4 p-8 bg-slate-50/60 rounded-2xl border border-slate-200/70 overflow-x-auto scrollbar-thin">
+                            {connectionPath.path.nodes.map((node, idx) => {
+                              const edge = connectionPath.path.edges[idx];
+                              return (
+                                <React.Fragment key={node.id}>
+                                  <div className="flex flex-col items-center gap-1.5 shrink-0">
+                                    <div className={`w-14 h-14 rounded-2xl flex items-center justify-center text-white shadow-md font-bold transition-transform duration-200 hover:scale-105 ${
+                                      node.label === 'User'
+                                        ? 'bg-gradient-to-br from-violet-500 to-indigo-500 ring-4 ring-indigo-50 shadow-indigo-100'
+                                        : node.label === 'Skill'
+                                        ? 'bg-gradient-to-br from-emerald-500 to-teal-500 ring-4 ring-emerald-50 shadow-emerald-100'
+                                        : node.label === 'Job'
+                                        ? 'bg-gradient-to-br from-blue-500 to-cyan-500 ring-4 ring-blue-50 shadow-blue-100'
+                                        : 'bg-gradient-to-br from-amber-500 to-orange-500 ring-4 ring-amber-50 shadow-amber-100'
+                                    }`}>
+                                      {node.label === 'User' && <UsersIcon className="w-6 h-6" />}
+                                      {node.label === 'Skill' && <LayersIcon className="w-6 h-6" />}
+                                      {node.label === 'Job' && <BriefcaseIcon className="w-6 h-6" />}
+                                      {node.label === 'Company' && <BuildingIcon className="w-6 h-6" />}
+                                    </div>
+                                    <div className="text-center">
+                                      <p className="text-xs font-extrabold text-slate-800 max-w-[120px] truncate">{node.name}</p>
+                                      <span className="text-[9px] uppercase font-bold text-slate-400">{node.label}</span>
+                                    </div>
+                                  </div>
+
+                                  {edge && (
+                                    <div className="flex flex-col items-center justify-center shrink-0 min-w-[75px]">
+                                      <div className="h-0.5 bg-indigo-300 w-full relative flex items-center justify-center">
+                                        <div className="absolute top-1/2 -translate-y-1/2 w-1.5 h-1.5 bg-indigo-500 rounded-full right-0"></div>
+                                      </div>
+                                      <span className="text-[8px] uppercase tracking-wider font-extrabold text-indigo-600 bg-indigo-50 border border-indigo-100 px-1.5 py-0.5 rounded-full mt-1">
+                                        {edge.type}
+                                      </span>
+                                    </div>
+                                  )}
+                                </React.Fragment>
+                              );
+                            })}
+                          </div>
+
+                          <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-500 space-y-1.5 leading-relaxed">
+                            <span className="font-bold text-slate-700 block">How Cypher Solves This:</span>
+                            We run an industry-standard shortest path match across multiple relationship types. The query uses <code className="font-mono bg-slate-200 px-1 py-0.5 rounded">shortestPath((u:User)-[*1..5]-(c:Company))</code>. Attempting this over custom SQL in a relational schema would require writing complex, slow, and error-prone Recursive Common Table Expressions (CTEs) representing deep self-joins.
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="p-8 text-center border border-slate-200/50 rounded-2xl bg-slate-50/50">
+                          <p className="text-xs text-slate-400 italic">No connection path found for this target company. Create more skills or apply to jobs to create connections!</p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </React.Fragment>
+              )}
+            </div>
+          </div>
+
+          {/* Footer */}
+          <footer className="bg-white border-t border-slate-200 mt-auto py-6">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-slate-400 font-semibold">
+              <p>© {new Date().getFullYear()} WEXA Connect. Graph database application powered by CognoDB.</p>
+              <div className="flex gap-4">
+                <a href="https://console.cognodb.com" target="_blank" rel="noreferrer" className="hover:text-indigo-600 transition-colors">CognoDB Cloud</a>
+                <span>•</span>
+                <a href="https://neo4j.com/developer/cypher/" target="_blank" rel="noreferrer" className="hover:text-indigo-600 transition-colors">openCypher Docs</a>
+              </div>
+            </div>
+          </footer>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
